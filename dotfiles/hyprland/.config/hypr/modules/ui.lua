@@ -187,10 +187,11 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    name   = "cine",
-    match  = { class = "io.github.diegopvlk.Cine" },
+    name   = "mpv",
+    match  = { class = "^mpv$" },
     center = true,
     float  = true,
+    size   = "1500 850",
 })
 
 hl.window_rule({

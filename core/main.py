@@ -175,6 +175,7 @@ def do_packages(categories: List[Dict[str, Any]]):
     """Audits installed packages against manifest and offers selective install."""
     audit_results = []
     all_missing = []
+    all_packages = []
     all_installed = 0
     all_total = 0
 
@@ -187,6 +188,7 @@ def do_packages(categories: List[Dict[str, Any]]):
         all_installed += len(installed)
         all_total += len(pkgs)
         all_missing.extend(missing)
+        all_packages.extend(pkgs)
         audit_results.append({
             "icon": cat.get("icon", "󰏖"),
             "name": cat.get("name", "Unknown"),
@@ -197,19 +199,26 @@ def do_packages(categories: List[Dict[str, Any]]):
 
     tui.show_package_audit_table(audit_results)
 
-    if not all_missing:
+    needs_setup = package_installer.needs_package_setup(all_packages)
+    if not all_missing and not needs_setup:
         tui.log_success(f"All {all_total} packages across configured categories are already installed!")
         return
 
-    tui.log_warning(f"Found {len(all_missing)} missing package(s) across categories.")
-    if tui.prompt_yes_no(f"Install the {len(all_missing)} missing package(s) now?", default=True):
+    if all_missing:
+        tui.log_warning(f"Found {len(all_missing)} missing package(s) across categories.")
+    question = f"Install the {len(all_missing)} missing package(s) now?"
+    if needs_setup:
+        tui.log_info("mpv needs Hikari configuration with UOSC and Anime4K")
+        question = "Install missing packages and configure Hikari for mpv?" if all_missing else "Configure Hikari for mpv now?"
+    if tui.prompt_yes_no(question, default=True):
         if not auth.request_sudo_auth("Installing Missing Packages"):
             tui.log_warning("Installation cancelled: Sudo authorization not granted.")
             return
-        if not aur_bootstrap.run():
+        if all_missing and not aur_bootstrap.run():
             tui.log_error("AUR bootstrap failed; package installation stopped.")
             return
-        package_installer.install_package_batch("Missing Packages", all_missing)
+        if not package_installer.install_package_batch("Configured Packages", all_packages):
+            tui.log_error("Package installation or configuration failed. Check the log.")
         tui.show_summary_panel(pm.success_packages, pm.skipped_packages, pm.failed_packages, logger.log_path_str)
 
 def do_checklist(categories: List[Dict[str, Any]], user: str, host: str, kernel: str):
@@ -236,19 +245,26 @@ def do_checklist(categories: List[Dict[str, Any]], user: str, host: str, kernel:
     missing = [p for p in all_pkgs if not pm.is_installed(p)]
 
     tui.log_info(f"Selected {len(chosen)} categories ({len(all_pkgs)} total packages)")
-    if not missing:
+    needs_setup = package_installer.needs_package_setup(all_pkgs)
+    if not missing and not needs_setup:
         tui.log_success("All packages in selected categories are already installed!")
         return
 
-    tui.log_warning(f"Found {len(missing)} missing package(s) in selected categories.")
-    if tui.prompt_yes_no(f"Install the {len(missing)} missing package(s) now?", default=True):
+    if missing:
+        tui.log_warning(f"Found {len(missing)} missing package(s) in selected categories.")
+    question = f"Install the {len(missing)} missing package(s) now?"
+    if needs_setup:
+        tui.log_info("mpv needs Hikari configuration with UOSC and Anime4K")
+        question = "Install missing packages and configure Hikari for mpv?" if missing else "Configure Hikari for mpv now?"
+    if tui.prompt_yes_no(question, default=True):
         if not auth.request_sudo_auth("Installing Selected Categories"):
             tui.log_warning("Installation cancelled: Sudo authorization not granted.")
             return
-        if not aur_bootstrap.run():
+        if missing and not aur_bootstrap.run():
             tui.log_error("AUR bootstrap failed; package installation stopped.")
             return
-        package_installer.install_package_batch("Selected Categories", missing)
+        if not package_installer.install_package_batch("Selected Categories", all_pkgs):
+            tui.log_error("Package installation or configuration failed. Check the log.")
         tui.show_summary_panel(pm.success_packages, pm.skipped_packages, pm.failed_packages, logger.log_path_str)
 
 def do_full(manifest_path: Path, categories: List[Dict[str, Any]]):

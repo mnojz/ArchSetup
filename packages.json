@@ -63,10 +63,10 @@
       "id": "multimedia",
       "name": "Multimedia & Creative",
       "icon": "",
-      "description": "Audio players, Cine video player, recorder",
+      "description": "Audio players, mpv with Hikari/UOSC and Anime4K, recorder",
       "enabled": true,
       "packages": [
-        "cine",
+        "mpv",
         "amberol",
         "cava",
         "gpu-screen-recorder",

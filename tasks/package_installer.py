@@ -9,6 +9,16 @@ from rich.progress import Progress, SpinnerColumn, BarColumn, TextColumn
 from core.tui import console, log_info, log_success, log_running, log_error
 from core.pacman import pm
 from core.logger import logger
+from tasks import hikari_mpv
+
+
+def needs_package_setup(packages: list) -> bool:
+    """Include mpv customization when packages exist but Hikari is missing."""
+    return "mpv" in packages and not hikari_mpv.is_configured()
+
+
+def _configure_selected_packages(packages: list) -> bool:
+    return hikari_mpv.run() if "mpv" in packages else True
 
 def install_package_batch(category_name: str, packages: list) -> bool:
     """Installs a specific list of packages with a live progress bar."""
@@ -36,6 +46,8 @@ def install_package_batch(category_name: str, packages: list) -> bool:
             if not pm.install_package(pkg):
                 succeeded = False
             progress.update(t_id, advance=1)
+    if succeeded:
+        succeeded = _configure_selected_packages(packages)
     return succeeded
 
 def run(manifest_path: Path = None, auto_confirm: bool = False, target_category: str = None, categories_list: list = None) -> bool:
@@ -54,6 +66,7 @@ def run(manifest_path: Path = None, auto_confirm: bool = False, target_category:
         return False
 
     succeeded = True
+    selected_packages = []
     with Progress(
         SpinnerColumn(),
         TextColumn("[bold cyan]{task.fields[category]}"),
@@ -75,6 +88,7 @@ def run(manifest_path: Path = None, auto_confirm: bool = False, target_category:
             pkgs = cat.get("packages", [])
             if not pkgs:
                 continue
+            selected_packages.extend(pkgs)
 
             t_id = progress.add_task(pkgs[0], total=len(pkgs), category=cat_name[:24])
             for pkg in pkgs:
@@ -84,8 +98,10 @@ def run(manifest_path: Path = None, auto_confirm: bool = False, target_category:
                 progress.update(t_id, advance=1)
                 
     if succeeded:
-        log_success("All selected package categories installed successfully")
+        succeeded = _configure_selected_packages(selected_packages)
+    if succeeded:
+        log_success("All selected package categories installed and configured successfully")
     else:
-        log_error("Some selected packages failed to install. Check the summary and log.")
+        log_error("Package installation or configuration failed. Check the summary and log.")
     return succeeded
 

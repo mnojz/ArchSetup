@@ -120,6 +120,16 @@ cd ArchSetup
 
 ---
 
+## Video Player: mpv + Hikari
+
+The Multimedia & Creative category installs mpv and then configures Hikari with UOSC and Anime4K. The setup runs automatically during full installations and package/category installs that include mpv, including when mpv is already installed. Package audits also detect an incomplete Hikari setup.
+
+ArchSetup downloads the [upstream installer](https://github.com/SCEPTICG/hikari-mpv) into a temporary directory and runs it as the regular user with `--install --yes --interface uosc --anime4k yes --verbose`. The target follows native mpv's default config path (`~/.config/mpv`, respecting `MPV_HOME`, `XDG_CONFIG_HOME`, and the legacy `~/.mpv` fallback). Missing curl/unzip dependencies use the shared package installer. Hikari manages its own configuration backups and updates; ArchSetup checks its install record and shader files before reporting success.
+
+Video file associations use `mpv.desktop`, and mpv opens as a centered floating window. Running these package installation actions again also runs Hikari's installer to update/configure the selected setup.
+
+---
+
 ## 🛡️ Fresh-Install Hardening
 
 ArchSetup was audited and tested specifically to prevent common post-install failures:
