@@ -81,6 +81,7 @@ class PipelineSafetyTests(unittest.TestCase):
              patch.object(main.desktop_integration, 'run', return_value=True), \
              patch.object(main.ambxst_shell, 'run', return_value=True), \
              patch.object(main.dotfiles_deploy, 'run', return_value=True), \
+             patch.object(main.kde_connect_fix, 'run', return_value=True), \
              patch.object(main.system_configuration, 'run', return_value=False), \
              patch.object(main.tui, 'prompt_yes_no') as prompt, \
              patch.object(main.tui, 'show_summary_panel'):

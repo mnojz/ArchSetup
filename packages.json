@@ -44,7 +44,19 @@
         "xdg-user-dirs",
         "plymouth",
         "libnotify",
-        "wtype"
+        "wtype",
+        "xdg-desktop-portal",
+        "xdg-desktop-portal-hyprland",
+        "xdg-desktop-portal-gtk",
+        "git",
+        "cmake",
+        "ninja",
+        "gcc",
+        "pkgconf",
+        "qt6-base",
+        "wayland",
+        "libxkbcommon",
+        "libei"
       ]
     },
     {
@@ -86,10 +98,6 @@
         "nautilus-image-converter",
         "nautilus-python",
         "nautilus-open-any-terminal",
-        "nautilus-code",
-        "nautilus-folder-icons",
-        "nautilus-admin-gtk4",
-        "nautilus-copy-path",
         "kio-admin",
         "pdfarranger",
         "qbittorrent",

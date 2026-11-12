@@ -1,13 +1,42 @@
 """
 Task: Desktop Integration & MIME Repair
-Configures Dolphin menu structures and repairs XDG MIME cache.
+Configures Nautilus startup, Dolphin menus, and XDG MIME caches.
 """
 
+import os
 import subprocess
 import shutil
 from pathlib import Path
 from core.tui import log_info, log_success, log_warning, log_running, prompt_yes_no
 from core.logger import logger
+
+
+def _configure_nautilus_launcher() -> None:
+    """Keep GTK renderer initialization from waking a suspended NVIDIA GPU."""
+    source = Path("/usr/share/applications/org.gnome.Nautilus.desktop")
+    if not source.is_file():
+        log_info("Nautilus is not installed; skipping its launcher configuration")
+        return
+
+    # Use the installed entry to retain its translations, actions, and MIME types.
+    lines = []
+    for line in source.read_text(encoding="utf-8").splitlines():
+        if line == "Exec=nautilus" or line.startswith("Exec=nautilus "):
+            line = "Exec=env GSK_RENDERER=gl " + line.removeprefix("Exec=")
+        elif line == "DBusActivatable=true":
+            # D-Bus activation would bypass the renderer setting in Exec.
+            line = "DBusActivatable=false"
+        lines.append(line)
+
+    data_dir = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    applications = data_dir / "applications"
+    applications.mkdir(parents=True, exist_ok=True)
+    target = applications / source.name
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if shutil.which("update-desktop-database"):
+        logger.run_cmd(["update-desktop-database", str(applications)])
+    log_success("Nautilus launcher configured to use OpenGL")
+
 
 def run(auto_confirm: bool = False) -> bool:
     try:
@@ -18,9 +47,11 @@ def run(auto_confirm: bool = False) -> bool:
 
 
 def _configure(auto_confirm: bool = False) -> bool:
-    if not prompt_yes_no("Repair Dolphin file associations and menus?", default=True, auto_confirm=auto_confirm):
-        log_info("Skipping Dolphin MIME configuration")
+    if not prompt_yes_no("Configure file-manager launchers, associations, and menus?", default=True, auto_confirm=auto_confirm):
+        log_info("Skipping desktop integration")
         return True
+
+    _configure_nautilus_launcher()
 
     arch_menu = Path("/etc/xdg/menus/arch-applications.menu")
     target_menu = Path("/etc/xdg/menus/applications.menu")
@@ -46,6 +77,6 @@ def _configure(auto_confirm: bool = False) -> bool:
         log_running("Updating system MIME database...")
         logger.run_cmd(["sudo", "update-mime-database", "/usr/share/mime"])
 
-    log_success("Dolphin associations and MIME database updated")
+    log_success("File-manager launchers, Dolphin associations, and MIME database updated")
     return True
 

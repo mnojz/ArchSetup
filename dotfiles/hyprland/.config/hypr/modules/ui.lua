@@ -226,6 +226,9 @@ local function update_window_wobble(window, opening)
     local address, floating = window.address, window.floating
     if window_floating_states[address] == floating then return end
     window_floating_states[address] = floating
+    if window.initial_class == "org.kde.kdeconnect.daemon" or window.initial_class == "kdeconnectd" then
+        return -- The presentation pointer must never wobble.
+    end
     if opening and window.initial_class:sub(1, #"archsetup-drag-terminal-") == "archsetup-drag-terminal-" then
         return -- hardware.lua releases this window's opening override.
     end

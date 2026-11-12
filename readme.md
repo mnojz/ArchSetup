@@ -34,6 +34,7 @@ ArchSetup features a fully interactive keyboard-driven TUI engine built with nat
 │   󰖟  Mirrorlist Optimization         │ Networking         │    Sudo    │
 │   󰏔  Deploy User Dotfiles            │ Personalization    │    User    │
 │   󰘚  Desktop & MIME Integration      │ Desktop Fix        │    User    │
+│   󰄜  KDE Connect Fix                 │ Desktop Fix        │    User    │
 │   󰒓  System Tuning & Bootloader      │ Hardware & Boot    │    Sudo    │
 │   󰌾  Secure Boot Management          │ Security           │    Sudo    │
 │   󰃢  Maintenance Cache Cleanup       │ Maintenance        │    Sudo    │
@@ -44,9 +45,9 @@ ArchSetup features a fully interactive keyboard-driven TUI engine built with nat
 │  Runs the complete automated post-installation pipeline from start to  │
 │  finish.                                                               │
 │                                                                        │
-│  Executes all 8 sequential phases: pacman turbo boost, yay bootstrap,  │
+│  Executes all 9 sequential phases: pacman turbo boost, yay bootstrap,  │
 │  mirrorlist ranking, package manifests, Dolphin MIME integration,      │
-│  Ambxst shell, bundled dotfiles, and system configuration.             │
+│  Ambxst shell, dotfiles, KDE Connect fixes, and system configuration.   │
 │                                                                        │
 │  Privilege: Sudo Elevation Required   •   Category: All-in-One         │
 ╰────────────────────────────────────────────────────────────────────────╯
@@ -87,6 +88,7 @@ Use `Space` to toggle individual categories, `a` to toggle all, and `Enter` to i
 - **Pacman Turbo Boost**: Accelerates downloads up to 5x with `ParallelDownloads = 5`, `Color`, and `ILoveCandy` progress styling.
 - **Local Manifest Overrides (`packages.local.json`)**: Add personal software packages or custom categories without dirtying git tracking.
 - **Hybrid Package Router**: Checks official sync databases first, with seamless fallback to AUR (`yay`/`paru`).
+- **KDE Connect on Hyprland**: Reproduces the remote-input portal fix and transparent presentation pointer, including the service override needed for caller verification.
 - **In-Memory Cache Scanning**: Inspects installed packages in under 0.05 seconds via `pacman -Qq`.
 - **Installation Safety**:
   - Backs up and preserves the complete installed `mkinitcpio.conf`, including custom storage hooks, modules, and files.
@@ -200,6 +202,59 @@ python3 -m unittest tests/test_secureboot.py
 ---
 
 ## 🛠️ Customization Guide
+
+### KDE Connect on Hyprland
+
+The full installation runs **KDE Connect Fix** after deploying dotfiles. The same
+task is available separately from the main menu for repairing an existing setup.
+Dependencies are included in `packages.json`; the task also installs missing
+dependencies when run on its own, using the shared package manager and its full
+system-upgrade requirement.
+
+`tasks/kde_connect_fix.py` builds
+[`hypr-kdeconnect-fix`](https://github.com/gfhdhytghd/hypr-kdeconnect-fix) at the
+tested revision `db98aff2a94f5c121fce3d54a399b607e8053ec6`, runs its test suite,
+and installs it under the current user's `~/.local`. Builds use system libei
+1.6+ and are cached under `$XDG_CACHE_HOME/archsetup/kde-connect-fix` (default
+`~/.cache`). A revision stamp avoids rebuilding an intact installation on reruns.
+Change `BRIDGE_REVISION` deliberately when testing a newer upstream version.
+
+The `dotfiles/kdeconnect` package routes only `RemoteDesktop` to the bridge and
+keeps the usual `hyprland;gtk` portal defaults. Its systemd user-service override
+disables `ProtectHome`, `ProtectSystem`, and `PrivateTmp`: their mount namespace
+prevents the bridge from reading `/proc/<pid>/exe` to authenticate KDE Connect's
+empty application ID. Caller verification and the other upstream service
+restrictions remain enabled. The bridge does not provide a permission dialog.
+As with the other bundled dotfiles, repository configuration replaces conflicts.
+
+The presentation rules live in
+`dotfiles/hyprland/.config/hypr/modules/kdeconnect.lua`, loaded by the bundled
+`hyprland.lua`. They preserve the pointer's existing transparency, float it over
+the monitor, suppress real fullscreen and focus requests, and disable blur,
+decoration, and wobble. Deploy the bundled Hyprland dotfiles to use those rules;
+custom Hyprland configurations must load the module themselves.
+
+In a running Hyprland session, the task reloads user services, restarts the portal
+and KDE Connect to discard stale input sessions, reloads Hyprland configuration,
+and checks for mouse and keyboard portal support. Without a running user bus or
+Hyprland session, activation is deferred until desktop login. Phone pairing and
+an end-to-end input check are still performed from KDE Connect on the phone.
+
+Regression checks (use temporary homes and mocked installation commands):
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+### Nautilus Startup
+
+The **Desktop & MIME Integration** task generates a user desktop-entry override
+from the installed Nautilus entry, sets `GSK_RENDERER=gl` for its launch commands,
+and disables D-Bus activation so those commands take effect. The Hyprland
+`Super+E` binding applies the same setting through the bundled dotfiles. This
+avoids the observed delay from waking a suspended NVIDIA GPU during GTK renderer
+initialization without changing the renderer for other applications. Run the
+desktop integration task again after a Nautilus upgrade to refresh the override.
 
 ### Local Custom Manifest (`packages.local.json`)
 

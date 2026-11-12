@@ -29,6 +29,7 @@ from tasks import (
     mirror_ranking,
     package_installer,
     desktop_integration,
+    kde_connect_fix,
     ambxst_shell,
     dotfiles_deploy,
     system_configuration,
@@ -107,9 +108,14 @@ def do_dotfiles():
     dotfiles_deploy.run()
 
 def do_desktop():
-    """Repairs Dolphin actions, KSycoca6 cache, and desktop MIME links."""
+    """Configures Nautilus startup, Dolphin actions, and desktop MIME links."""
     tui.show_step_header(1, 1, "Desktop & MIME Integration")
     desktop_integration.run()
+
+def do_kde_connect_fix():
+    """Configure KDE Connect remote input and the bundled presentation overlay."""
+    tui.show_step_header(1, 1, "KDE Connect Fix")
+    return kde_connect_fix.run()
 
 def do_system():
     """Reconfigures initramfs, systemd-boot, Fish shell, and SDDM."""
@@ -246,7 +252,7 @@ def do_checklist(categories: List[Dict[str, Any]], user: str, host: str, kernel:
         tui.show_summary_panel(pm.success_packages, pm.skipped_packages, pm.failed_packages, logger.log_path_str)
 
 def do_full(manifest_path: Path, categories: List[Dict[str, Any]]):
-    """Executes the complete 8-step post-installation pipeline."""
+    """Executes the complete 9-step post-installation pipeline."""
     def has_network() -> bool:
         import socket
         try:
@@ -278,6 +284,7 @@ def do_full(manifest_path: Path, categories: List[Dict[str, Any]]):
         ("Desktop & MIME Integration", desktop_integration.run),
         ("Ambxst Shell Environment", ambxst_shell.run),
         ("Bundled User Dotfiles & Styling", dotfiles_deploy.run),
+        ("KDE Connect Remote Input & Presentation Fix", kde_connect_fix.run),
         ("System Configuration & Hardware Tuning", lambda: system_configuration.run(PROJECT_ROOT / "assets")),
     ]
     for index, (title, action) in enumerate(steps, 1):
@@ -336,7 +343,7 @@ def main():
             "tag": "All-in-One",
             "sudo": True,
             "desc": "Runs the complete automated post-installation pipeline from start to finish.",
-            "details": "Executes all 8 sequential phases: pacman turbo boost, yay bootstrap, mirrorlist ranking, package manifests, Dolphin MIME integration, Ambxst shell, bundled dotfiles, and system/boot configuration."
+            "details": "Executes all 9 sequential phases: pacman turbo boost, yay bootstrap, mirrorlist ranking, package manifests, desktop MIME integration, Ambxst shell, bundled dotfiles, KDE Connect fixes, and system/boot configuration."
         },
         {
             "id": "packages",
@@ -398,8 +405,17 @@ def main():
             "title": "Desktop & MIME Integration",
             "tag": "Desktop Fix",
             "sudo": False,
-            "desc": "Repairs Dolphin file associations, menus, and rebuilds KSycoca6 cache.",
-            "details": "Fixes broken file associations for Dolphin, registers XDG MIME types, generates system application desktop menus, and clears stale KDE Sycoca caches."
+            "desc": "Configures Nautilus startup, Dolphin menus, and MIME caches.",
+            "details": "Uses OpenGL for Nautilus launches to avoid waking a suspended NVIDIA GPU, fixes Dolphin file associations, registers XDG MIME types, generates system application desktop menus, and clears stale KDE Sycoca caches."
+        },
+        {
+            "id": "kde_connect_fix",
+            "icon": "󰄜",
+            "title": "KDE Connect Fix",
+            "tag": "Desktop Fix",
+            "sudo": False,
+            "desc": "Enables remote mouse/keyboard input and configures the presentation pointer.",
+            "details": "Installs dependencies when needed, builds a pinned RemoteDesktop portal bridge, and deploys its portal routing and service override. The bundled Hyprland dotfiles supply the transparent floating pointer. Requests sudo only for missing dependencies."
         },
         {
             "id": "system",
@@ -479,6 +495,8 @@ def main():
                 do_dotfiles()
             elif choice == "desktop":
                 do_desktop()
+            elif choice == "kde_connect_fix":
+                do_kde_connect_fix()
             elif choice == "system":
                 do_system()
             elif choice == "cleanup":
