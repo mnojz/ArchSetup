@@ -36,6 +36,7 @@ hl.bind(mainMod .. " + A",         hl.dsp.exec_cmd("ambxst run assistant"))
 hl.bind(mainMod .. " + S",         hl.dsp.exec_cmd("ambxst run tools"))
 hl.bind(mainMod .. " + I",         hl.dsp.exec_cmd("ambxst run config"))
 hl.bind(mainMod .. " + R",         hl.dsp.exec_cmd("hyprctl reload"))
+hl.bind(mainMod .. " + P",         hl.dsp.exec_cmd("ambxst run displaymode"), { locked = true })
 
 ---- ALT SHORTCUTS ----
 hl.bind("ALT + SLASH", hl.dsp.exec_cmd("ambxst run wallpaper-random"))
