@@ -126,6 +126,8 @@ The Multimedia & Creative category installs mpv and then configures Hikari with 
 
 ArchSetup downloads the [upstream installer](https://github.com/SCEPTICG/hikari-mpv) into a temporary directory and runs it as the regular user with `--install --yes --interface uosc --anime4k yes --verbose`. The target follows native mpv's default config path (`~/.config/mpv`, respecting `MPV_HOME`, `XDG_CONFIG_HOME`, and the legacy `~/.mpv` fallback). Missing curl/unzip dependencies use the shared package installer. Hikari manages its own configuration backups and updates; ArchSetup checks its install record and shader files before reporting success.
 
+On Hyprland, mpv uses native Wayland/OpenGL by default to reduce renderer initialization overhead on hybrid graphics. These options live in a separate ArchSetup block outside Hikari's managed configuration; existing palettes, subtitles, and Anime4K selections are preserved.
+
 Video file associations use `mpv.desktop`, and mpv opens as a centered floating window. Running these package installation actions again also runs Hikari's installer to update/configure the selected setup.
 
 ---

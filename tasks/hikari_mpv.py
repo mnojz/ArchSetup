@@ -1,6 +1,7 @@
 """Configure native mpv with Hikari, UOSC, and Anime4K without prompts."""
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -11,6 +12,12 @@ from core.pacman import pm
 from core.tui import log_error, log_running, log_success
 
 INSTALLER_URL = "https://github.com/SCEPTICG/hikari-mpv/releases/latest/download/hikari.sh"
+RENDERER_BLOCK = """# >>> ArchSetup mpv renderer >>>
+# Use native Wayland/OpenGL to avoid Vulkan device discovery and dGPU startup.
+gpu-api=opengl
+gpu-context=wayland
+# <<< ArchSetup mpv renderer <<<
+"""
 
 
 def default_config_dir() -> Path:
@@ -53,6 +60,25 @@ def is_configured(config_dir: Path = None) -> bool:
         return False
 
 
+def configure_renderer(config_dir: Path) -> None:
+    """Keep fast Wayland startup settings outside Hikari's managed block."""
+    path = config_dir / "mpv.conf"
+    original = path.read_text(encoding="utf-8")
+    content = re.sub(
+        r"^# >>> ArchSetup mpv renderer >>>\n.*?^# <<< ArchSetup mpv renderer <<<\n?",
+        "", original, flags=re.MULTILINE | re.DOTALL,
+    )
+    # Options after a [profile] header belong to that profile, not the defaults.
+    profile = re.search(r"^\s*\[[^\]\n]+\]", content, flags=re.MULTILINE)
+    position = profile.start() if profile else len(content)
+    global_options, profiles = content[:position], content[position:]
+    updated = global_options.rstrip("\n") + "\n\n" + RENDERER_BLOCK
+    if profiles:
+        updated += "\n" + profiles
+    if updated != original:
+        path.write_text(updated, encoding="utf-8")
+
+
 def run() -> bool:
     """Download the release installer, then install into the default user config."""
     try:
@@ -87,6 +113,7 @@ def run() -> bool:
         if not is_configured(config_dir):
             log_error(f"Hikari, UOSC, or Anime4K is incomplete; check {logger.log_path_str}")
             return False
+        configure_renderer(config_dir)
         log_success("mpv configured with Hikari, UOSC, and Anime4K")
         return True
     except (OSError, subprocess.SubprocessError) as exc:

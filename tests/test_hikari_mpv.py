@@ -126,6 +126,26 @@ class HikariInstallerTests(unittest.TestCase):
         (self.config / "hikari-installed.txt").write_bytes(b"\xff\xfe")
         self.assertFalse(hikari_mpv.is_configured())
 
+    def test_renderer_config_preserves_hikari_choices_and_named_profiles(self):
+        self.config.mkdir(parents=True)
+        managed = '# >>> hikari (managed block, do not edit) >>>\nosc=no\ninclude="~~/hikari-upscale.conf"\n# <<< hikari <<<\n'
+        profile = "[custom-renderer]\ngpu-api=vulkan\n"
+        (self.config / "mpv.conf").write_text(managed + "\n" + profile)
+        hikari_mpv.configure_renderer(self.config)
+        result = (self.config / "mpv.conf").read_text()
+        self.assertIn(managed, result)
+        self.assertTrue(result.endswith(profile))
+        self.assertLess(result.index("gpu-api=opengl"), result.index("[custom-renderer]"))
+
+    def test_renderer_config_is_idempotent(self):
+        self.config.mkdir(parents=True)
+        (self.config / "mpv.conf").write_text("save-position-on-quit=yes\n")
+        hikari_mpv.configure_renderer(self.config)
+        first = (self.config / "mpv.conf").read_text()
+        hikari_mpv.configure_renderer(self.config)
+        self.assertEqual((self.config / "mpv.conf").read_text(), first)
+        self.assertEqual(first.count("gpu-api=opengl"), 1)
+
     def test_installer_failure_propagates(self):
         def run(command, **kwargs):
             if command[0] == "curl":

@@ -191,7 +191,7 @@ hl.window_rule({
     match  = { class = "^mpv$" },
     center = true,
     float  = true,
-    size   = "1500 850",
+    size   = "1500 844",
 })
 
 hl.window_rule({
