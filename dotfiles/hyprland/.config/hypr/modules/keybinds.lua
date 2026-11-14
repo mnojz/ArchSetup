@@ -93,6 +93,9 @@ hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = tr
 -- Touchpad toggle
 hl.bind(mainMod .. " + CTRL + F24", hardware.touchpad_toggle)
 
+-- Camera is toggled by the laptop firmware; report the resulting hardware state.
+hl.bind("XF86WebCam", hardware.camera_notify, { locked = true, release = true })
+
 -- Selection drag to spawn terminal
 hl.bind(mainMod .. " + ALT + mouse:272", hardware.dragStart)
 -- The press binding consumes the click. Keep its release binding from being

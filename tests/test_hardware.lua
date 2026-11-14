@@ -2,6 +2,7 @@
 -- Exercise input ordering without a running compositor or shell commands.
 local hardware_path = "dotfiles/hyprland/.config/hypr/modules/hardware.lua"
 local original_popen = io.popen
+local original_open = io.open
 local original_getenv = os.getenv
 local passed = 0
 
@@ -65,7 +66,12 @@ local function fixture(shell_output)
         },
         timer = function(callback, opts)
             local timer = { callback = callback, enabled = true, opts = opts }
-            function timer:set_enabled(enabled) self.enabled = enabled end
+            function timer:set_enabled(enabled)
+                if not self.expired then self.enabled = enabled end
+            end
+            function timer:set_timeout(timeout)
+                if not self.expired then self.opts.timeout = timeout end
+            end
             table.insert(f.timers, timer)
             return timer
         end,
@@ -81,6 +87,7 @@ local function fixture(shell_output)
             if timer.enabled and timer.opts.type == "oneshot" and timer.opts.timeout == timeout then
                 timer.enabled = false
                 timer.callback()
+                timer.expired = true
             end
         end
     end
@@ -100,6 +107,7 @@ end
 local function test(name, fn)
     local ok, err = pcall(fn)
     io.popen = original_popen
+    io.open = original_open
     os.getenv = original_getenv
     if not ok then error(name .. ": " .. tostring(err)) end
     passed = passed + 1
@@ -280,6 +288,73 @@ test("touchpad state starts in sync and toggles both ways", function()
     equal(f.devices[3].enabled, true)
 end)
 
+local function camera_fixture(state, blocked)
+    local f = fixture()
+    f.camera_state, f.camera_blocked = state, blocked
+    io.open = function(path, mode)
+        local value
+        if path == "/sys/devices/platform/msi-ec/webcam" then
+            value = f.camera_state
+        elseif path == "/sys/devices/platform/msi-ec/webcam_block" then
+            value = f.camera_blocked
+        else
+            return original_open(path, mode)
+        end
+        if value == nil then return nil end
+        return { read = function() return value end, close = function() end }
+    end
+    return f
+end
+
+test("camera reads the hardware after the key rather than assuming a toggle", function()
+    local f = camera_fixture("off", "off")
+    f.module.camera_notify()
+    equal(#f.commands, 0, "notification must wait for firmware")
+    f.camera_state = "on"
+    f:fire_timeout(150)
+    assert(f.commands[1]:find("'Camera' 'enabled'", 1, true))
+    assert(f.commands[1]:find("camera-web-symbolic", 1, true))
+    -- The firmware may ignore a key press; report unchanged state accurately.
+    f.module.camera_notify()
+    f:fire_timeout(150)
+    equal(#f.commands, 2, "each press must work after the prior one-shot timer expires")
+    assert(f.commands[2]:find("'Camera' 'enabled'", 1, true))
+    f.camera_state = "off"
+    f.module.camera_notify()
+    f:fire_timeout(150)
+    assert(f.commands[3]:find("'Camera' 'disabled'", 1, true))
+    assert(f.commands[3]:find("camera-disabled-symbolic", 1, true))
+end)
+
+test("firmware camera block takes precedence", function()
+    local f = camera_fixture("on", "on")
+    f.module.camera_notify()
+    f:fire_timeout(150)
+    assert(f.commands[1]:find("'disabled (blocked in firmware)'", 1, true))
+    assert(f.commands[1]:find("camera-disabled-symbolic", 1, true))
+end)
+
+test("unreadable or unexpected camera state is never reported as disabled", function()
+    for _, state in ipairs({ false, "unexpected" }) do
+        local f = camera_fixture(state or nil, "off")
+        f.module.camera_notify()
+        f:fire_timeout(150)
+        assert(f.commands[1]:find("'Camera state unavailable'", 1, true))
+        assert(f.commands[1]:find("dialog-warning-symbolic", 1, true))
+    end
+end)
+
+test("rapid camera keys reuse the pending notification and read the latest state", function()
+    local f = camera_fixture("on", "off")
+    f.module.camera_notify()
+    f.module.camera_notify()
+    f.camera_state = "off"
+    equal(#f.timers, 1)
+    f:fire_timeout(150)
+    equal(#f.commands, 1)
+    assert(f.commands[1]:find("'Camera' 'disabled'", 1, true))
+end)
+
 test("shell instance ids are quoted", function()
     local f = fixture("Instance a'b:\n  Shell ID: ambxst\n")
     f.module.dragStart()
@@ -290,8 +365,9 @@ end)
 -- catch a release shortcut that Hyprland suppresses after a consumed press.
 test("mouse release binding survives press binding shadowing", function()
     local f = fixture()
-    local press, release
+    local press, release, camera
     hl.bind = function(keys, callback, opts)
+        if keys == "XF86WebCam" then camera = { callback = callback, options = opts } end
         if keys ~= "SUPER + ALT + mouse:272" then return end
         if opts and opts.release then
             release = { callback = callback, options = opts }
@@ -315,6 +391,9 @@ test("mouse release binding survives press binding shadowing", function()
     package.loaded["modules.power"] = old_power
     assert(ok, err)
     assert(press and release, "both mouse press and release must be bound")
+    equal(camera.callback, f.module.camera_notify)
+    equal(camera.options.release, true)
+    equal(camera.options.locked, true)
     equal(release.options.transparent, true,
         "release must bypass Hyprland's shadowing after a consumed mouse press")
     press()

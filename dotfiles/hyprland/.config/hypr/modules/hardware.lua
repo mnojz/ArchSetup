@@ -8,6 +8,8 @@ local M = {}
 local INTERNAL_DISPLAY = "eDP-1"
 local EXTERNAL_DISPLAY = "HDMI-A-1"
 local TOUCHPAD_NAME = "elan0307:00-04f3:3282-touchpad"
+local CAMERA_STATE_PATH = "/sys/devices/platform/msi-ec/webcam"
+local CAMERA_BLOCK_PATH = "/sys/devices/platform/msi-ec/webcam_block"
 local MIN_DRAG_SIZE = 16
 local DRAG_TERMINAL_PREFIX = "archsetup-drag-terminal-"
 
@@ -69,16 +71,15 @@ local function shell_quote(value)
 end
 
 -- Render custom SVG icon with dynamic accent color into RAM tmpfs
-local function prepare_touchpad_icon(enabled)
-    local icon_file = enabled and "touchpad.svg" or "touchpad-disabled.svg"
-    local fallback = enabled and "input-touchpad-symbolic" or "touchpad-disabled-symbolic"
+local function prepare_device_icon(device, enabled, fallback)
+    local icon_file = device .. (enabled and ".svg" or "-disabled.svg")
     local home = os.getenv("HOME")
     local config_dir = os.getenv("XDG_CONFIG_HOME") or (home and home .. "/.config")
     local runtime_dir = os.getenv("XDG_RUNTIME_DIR")
     -- Use themed icons when no private runtime directory is available.
     if not config_dir or not runtime_dir or runtime_dir == "" then return fallback end
     local template_path = config_dir .. "/hypr/icons/" .. icon_file
-    local out_path = runtime_dir .. "/touchpad_" .. (enabled and "enabled" or "disabled") .. ".svg"
+    local out_path = runtime_dir .. "/" .. device .. "_" .. (enabled and "enabled" or "disabled") .. ".svg"
 
     local f = io.open(template_path, "r")
     if f then
@@ -105,11 +106,63 @@ function M.touchpad_toggle()
         enabled = touchpad_enabled,
     })
     local status_text = touchpad_enabled and "enabled" or "disabled"
-    local icon_path = prepare_touchpad_icon(touchpad_enabled)
+    local icon_path = prepare_device_icon("touchpad", touchpad_enabled,
+        touchpad_enabled and "input-touchpad-symbolic" or "touchpad-disabled-symbolic")
     hl.exec_cmd(string.format(
         "notify-send -a 'Device' -i %s -u low -t 2000 -h string:x-canonical-private-synchronous:touchpad 'Touchpad' '%s'",
         shell_quote(icon_path), status_text
     ))
+end
+
+---- CAMERA STATE NOTIFICATION ----
+local function read_switch(path)
+    local file = io.open(path, "r")
+    if not file then return nil end
+    local value = file:read("*l")
+    file:close()
+    if value == "on" then return true end
+    if value == "off" then return false end
+    return nil
+end
+
+local camera_timer
+local function notify_camera_state()
+    local enabled = read_switch(CAMERA_STATE_PATH)
+    local blocked = read_switch(CAMERA_BLOCK_PATH)
+    local message, icon
+    if blocked == true then
+        enabled = false
+        message = "disabled (blocked in firmware)"
+    elseif enabled ~= nil then
+        message = enabled and "enabled" or "disabled"
+    else
+        message = "Camera state unavailable"
+    end
+    if enabled ~= nil then
+        icon = prepare_device_icon("camera", enabled,
+            enabled and "camera-web-symbolic" or "camera-disabled-symbolic")
+    else
+        icon = "dialog-warning-symbolic"
+    end
+    hl.exec_cmd(string.format(
+        "notify-send -a 'Device' -i %s -u low -t 2000 -h string:x-canonical-private-synchronous:camera 'Camera' %s",
+        shell_quote(icon), shell_quote(message)
+    ))
+end
+
+-- Firmware handles XF86WebCam itself. Observe its result without toggling twice.
+-- Defer the EC read so the hardware has time to update; rapid presses coalesce.
+function M.camera_notify()
+    if not camera_timer then
+        camera_timer = hl.timer(function()
+            -- Hyprland releases a fired one-shot timer; its handle expires.
+            camera_timer = nil
+            notify_camera_state()
+        end, { timeout = 150, type = "oneshot" })
+    else
+        -- Only reuse a timer while it is still pending.
+        camera_timer:set_timeout(150)
+    end
 end
 
 ---- GESTURES ----
