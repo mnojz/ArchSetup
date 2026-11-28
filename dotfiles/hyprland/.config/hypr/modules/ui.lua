@@ -61,6 +61,16 @@ hl.config({
     animations = {
         enabled = true,
     },
+
+    plugin = {
+        desktop_ripple = {
+            motion = false,     -- true: mouse motion cause ripple,
+            click = true,       -- true: mouse click cause ripple,
+            sensitivity = 1.0,  -- 0.25–3.0, higher means a denser wake
+            wavelength = 60.0,  -- 20–140 logical pixels between crests
+            amplitude = 1.0,    -- 0–2.5, refraction and shading strength
+        },
+    },
 })
 
 ---- ANIMATION CURVES ----
