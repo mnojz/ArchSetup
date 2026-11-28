@@ -6,15 +6,14 @@
 local hardware    = require("modules.hardware")
 local power       = require("modules.power")
 
----- APPLICATION DEFINITIONS ----
+---- DEFINITIONS ----
 local terminal    = "kitty"
--- Avoid waking the NVIDIA GPU during GTK's default renderer initialization.
 local fileManager = "env GSK_RENDERER=gl nautilus"
 local mainMod     = "SUPER"
 
 ---- CORE SYSTEM SHORTCUTS ----
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal))
-hl.bind(mainMod .. " + SPACE",  hl.dsp.exec_cmd("ambxst run pacDeck"))
+hl.bind(mainMod .. " + SPACE",  hl.dsp.exec_cmd("ambxst run parcel"))
 hl.bind(mainMod .. " + Q",      hl.dsp.window.close())
 hl.bind(mainMod .. " + E",      hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + F",      hl.dsp.window.float({ action = "toggle" }))
