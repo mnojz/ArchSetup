@@ -2,6 +2,15 @@
 -- ui.lua: Look & Feel, Window Rules, Layer Rules, and Animations
 -- ==============================================================================
 
+-- Plugin settings are registered after the first config pass.
+local desktop_ripple_loaded = false
+for _, plugin in ipairs(hl.get_loaded_plugins()) do
+    if plugin.name == "Desktop Ripple" then
+        desktop_ripple_loaded = true
+        break
+    end
+end
+
 ---- LOOK AND FEEL ----
 hl.config({
     general = {
@@ -62,15 +71,15 @@ hl.config({
         enabled = true,
     },
 
-    plugin = {
+    plugin = desktop_ripple_loaded and {
         desktop_ripple = {
             motion = false,     -- true: mouse motion cause ripple,
-            click = true,       -- true: mouse click cause ripple,
+            click = false,       -- true: mouse click cause ripple,
             sensitivity = 1.0,  -- 0.25–3.0, higher means a denser wake
             wavelength = 60.0,  -- 20–140 logical pixels between crests
             amplitude = 1.0,    -- 0–2.5, refraction and shading strength
         },
-    },
+    } or nil,
 })
 
 ---- ANIMATION CURVES ----

@@ -37,6 +37,30 @@ hl.bind(mainMod .. " + I",         hl.dsp.exec_cmd("ambxst run config"))
 hl.bind(mainMod .. " + R",         hl.dsp.exec_cmd("hyprctl reload"))
 hl.bind(mainMod .. " + P",         hl.dsp.exec_cmd("ambxst run displaymode"), { locked = true })
 
+---- DESKTOP RIPPLE SHORTCUTS ----
+local function toggle_ripple(setting, label)
+    local current = hl.get_config("plugin.desktop_ripple." .. setting)
+    if type(current) ~= "boolean" then
+        return
+    end
+
+    local enabled = not current
+    hl.config({ plugin = { desktop_ripple = { [setting] = enabled } } })
+    hl.exec_cmd(string.format(
+        "notify-send -a 'Desktop Ripple' -i preferences-desktop-effects -u low -t 1800 " ..
+        "-h string:x-canonical-private-synchronous:desktop-ripple 'Desktop Ripple' '%s %s'",
+        label, enabled and "enabled" or "disabled"
+    ))
+end
+
+hl.bind(mainMod .. " + CTRL + M", function()
+    toggle_ripple("motion", "Motion ripples")
+end, { description = "Toggle motion ripples" })
+
+hl.bind(mainMod .. " + CTRL + C", function()
+    toggle_ripple("click", "Click ripples")
+end, { description = "Toggle click ripples" })
+
 ---- ALT SHORTCUTS ----
 hl.bind("ALT + SLASH", hl.dsp.exec_cmd("ambxst run wallpaper-random"))
 hl.bind("ALT + SPACE", hl.dsp.exec_cmd("ambxst run launcher"))
